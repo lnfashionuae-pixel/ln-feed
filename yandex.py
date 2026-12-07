@@ -10,6 +10,7 @@ python3 -I yandex.py public/feed.xml public/feed-yandex.xml
 Не меняет: id, url, цены, фото, описания, категории — чтобы товары
 в Яндексе остались теми же самыми (id = id в фиде сайта).
 """
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -33,6 +34,23 @@ def new_name(name, color):
     return out[:150]
 
 
+DRESS_CAT = "183"
+OCCASION_RE = re.compile(r"(вечернее|коктейльное) платье")
+
+
+def occasion_name(name, offer):
+    """Если сайт сам называет платье вечерним/коктейльным в описании, ставим это слово
+    в название: «Платье макси ...» -> «Вечернее платье макси ...». Только для платьев."""
+    if offer.findtext("categoryId") != DRESS_CAT or not name:
+        return name
+    m = OCCASION_RE.search((offer.findtext("description") or "").lower())
+    if not m or m.group(1)[:5] in name.lower():
+        return name
+    word = m.group(1)
+    out, n = re.subn(r"(?i)\bплатье\b", lambda x: (word.capitalize() + " платье") if x.start() == 0 else (word + " платье"), name, count=1)
+    return out if n else name
+
+
 def main(src, dst):
     tree = ET.parse(src)
     root = tree.getroot()
@@ -45,7 +63,7 @@ def main(src, dst):
             continue
         n = offer.find("name")
         if n is not None:
-            n.text = new_name(n.text, color_of(offer))
+            n.text = new_name(occasion_name(n.text, offer), color_of(offer))
         if offer.find("vendor") is None:
             v = ET.SubElement(offer, "vendor")
             v.text = BRAND
