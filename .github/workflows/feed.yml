@@ -38,6 +38,7 @@ jobs:
           python3 -I transform.py source.yml public/test.xml --limit 10
           python3 -I vk.py public/feed.xml public/feed-vk.xml
           python3 -I maps.py public/feed.xml public/feed-maps.xml
+          python3 -I yandex.py public/feed.xml public/feed-yandex.xml
           date -u +"%Y-%m-%d %H:%M UTC" > public/updated.txt
           touch public/.nojekyll
 
