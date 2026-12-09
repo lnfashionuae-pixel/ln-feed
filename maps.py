@@ -5,6 +5,7 @@
 # - stable offer id = model id + colour code, so Yandex keeps the same card when a size sells out;
 # - the colour is added to the name when a model has several colours;
 # - description is cut to 250 characters (longer ones are cut by Yandex anyway);
+# - newest models go first (Maps shows only part of the list);
 # - product links get UTM tags so visits from the Maps are visible in Metrika.
 # Usage: maps.py feed.xml feed-maps.xml
 import re, sys, zlib, collections, xml.dom.minidom
@@ -65,7 +66,11 @@ def main():
             groups[key] = (gid, colour, body)
 
     out = []
-    for (gid, _), item in groups.items():
+    # newest models first (higher model id = newer): Yandex Maps shows only part of a long list
+    def newest(kv):
+        digits = re.sub(r"\D", "", kv[0][0])
+        return -int(digits) if digits else 0
+    for (gid, _), item in sorted(groups.items(), key=newest):
         if item is None:
             continue
         gid, colour, body = item
