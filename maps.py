@@ -4,7 +4,10 @@
 # - one offer per model + colour (sizes are merged), only what is in stock (count > 0);
 # - stable offer id = model id + colour code, so Yandex keeps the same card when a size sells out;
 # - the colour is added to the name when a model has several colours;
-# - description is cut to 250 characters (longer ones are cut by Yandex anyway);
+# - description is cut to 90 characters and only the first photo is kept (14.12): Yandex Maps shows
+#   at most ~300 KB of products per card; with 250-char descriptions and 5 photos only ~300 of
+#   750 items fitted and the Maps chose which ones (novelties were missing);
+# - if the list is still bigger than MAPS_BUDGET, the oldest models are left out (novelties stay);
 # - newest models go first (Maps shows only part of the list);
 # - product links get UTM tags so visits from the Maps are visible in Metrika.
 # Usage: maps.py feed.xml feed-maps.xml
@@ -12,7 +15,9 @@ import re, sys, zlib, collections, xml.dom.minidom
 
 UTM = "utm_source=yandex_maps&amp;utm_medium=business&amp;utm_campaign=boutique_catalog"
 OFFER = re.compile(r"(<offer\b[^>]*>)(.*?)</offer>", re.S)
-MAXDESC = 250
+MAXDESC = 90
+MAXPICS = 1
+MAPS_BUDGET = 290 * 1024  # bytes of name + description + photo link (Maps limit ~300 KB)
 
 
 def tag(body, name):
@@ -66,6 +71,7 @@ def main():
             groups[key] = (gid, colour, body)
 
     out = []
+    used = skipped = 0
     # newest models first (higher model id = newer): Yandex Maps shows only part of a long list
     def newest(kv):
         digits = re.sub(r"\D", "", kv[0][0])
@@ -88,7 +94,7 @@ def main():
             parts.append("<oldprice>%s</oldprice>" % old)
         parts.append("<currencyId>RUB</currencyId>")
         parts.append("<categoryId>%s</categoryId>" % tag(body, "categoryId"))
-        for pic in re.findall(r"<picture>(.*?)</picture>", body)[:5]:
+        for pic in re.findall(r"<picture>(.*?)</picture>", body)[:MAXPICS]:
             parts.append("<picture>%s</picture>" % pic.strip())
         parts.append("<vendor>LN Family</vendor>")
         parts.append("<name>%s</name>" % name)
@@ -98,6 +104,11 @@ def main():
         if colour:
             parts.append('<param name="Цвет">%s</param>' % colour)
         parts.append("</offer>")
+        weight = len((name + cut(desc) + "".join(re.findall(r"<picture>(.*?)</picture>", body)[:MAXPICS])).encode("utf-8")) + 60
+        if used + weight > MAPS_BUDGET:
+            skipped += 1
+            continue
+        used += weight
         out.append("\n".join(parts))
 
     if len(out) < 150:
@@ -105,7 +116,8 @@ def main():
     result = text[:start] + "<offers>\n" + "\n".join(out) + "\n" + text[end:]
     xml.dom.minidom.parseString(result.encode("utf-8"))  # must stay valid XML
     open(dst, "w", encoding="utf-8").write(result)
-    print("maps: %d models+colours in stock (from %d offers)" % (len(out), len(offers)))
+    print("maps: %d models+colours in stock (from %d offers), ~%d KB for Maps, %d oldest left out by size"
+          % (len(out), len(offers), used // 1024, skipped))
 
 
 if __name__ == "__main__":
