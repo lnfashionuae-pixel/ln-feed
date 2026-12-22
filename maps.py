@@ -21,6 +21,11 @@ MAPS_BUDGET = 290 * 1024  # bytes of name + description + photo link (Maps limit
 # model+colour ids whose pages are gone from the site (404 in every size, checked 22.12.2026);
 # delete an id from this list when its page is back
 DEAD_PAGES = {"2817868394", "2737990383", "2284896122", "2265622396", "1798896122"}
+# size pages that are gone (404, checked 22.12.2026): the link of another size in stock is used instead
+DEAD_SIZES = ("/bryuki-terri-s-42-chernyy/", "/plate-byanka-ny6-xs-40-chernyy/",
+              "/yubka-valensiya-xs-40-molochnyy/", "/zhaket-anna-ny-2025-s-42-molochnyy/",
+              "/bodi-asbent-fw24-xs-40-krasnyy/", "/bodi-asbent-fw24-m-44-krasnyy/",
+              "/bodi-asbent-2-korotkiy-rukav-m-44-chernyy/")
 
 
 def tag(body, name):
@@ -31,6 +36,10 @@ def tag(body, name):
 def param(body, name):
     m = re.search(r'<param name="%s"[^>]*>(.*?)</param>' % name, body, re.S)
     return m.group(1).strip() if m else ""
+
+
+def dead(body):
+    return any(p in tag(body, "url") for p in DEAD_SIZES)
 
 
 def cut(text):
@@ -70,7 +79,7 @@ def main():
         if 'available="false"' in head or count <= 0:
             groups.setdefault(key, None)
             continue
-        if groups.get(key) is None:
+        if groups.get(key) is None or (dead(groups[key][2]) and not dead(body)):
             groups[key] = (gid, colour, body)
 
     out = []
