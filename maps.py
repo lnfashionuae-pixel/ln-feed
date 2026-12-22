@@ -18,6 +18,9 @@ OFFER = re.compile(r"(<offer\b[^>]*>)(.*?)</offer>", re.S)
 MAXDESC = 90
 MAXPICS = 1
 MAPS_BUDGET = 290 * 1024  # bytes of name + description + photo link (Maps limit ~300 KB)
+# model+colour ids whose pages are gone from the site (404 in every size, checked 22.12.2026);
+# delete an id from this list when its page is back
+DEAD_PAGES = {"2817868394", "2737990383", "2284896122", "2265622396", "1798896122"}
 
 
 def tag(body, name):
@@ -81,6 +84,8 @@ def main():
             continue
         gid, colour, body = item
         new_id = "%s%05d" % (re.sub(r"\D", "", gid)[:12] or "0", zlib.crc32(colour.lower().encode()) % 100000)
+        if new_id in DEAD_PAGES:
+            continue
         name = tag(body, "name")
         if len(colours[gid]) > 1 and colour:
             name = "%s, %s" % (name, colour.lower())
